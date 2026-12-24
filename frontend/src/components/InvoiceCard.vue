@@ -1,5 +1,8 @@
 <script setup>
 import OrderCard from './OrderCard.vue'
+import { formatMoney } from '../utils/formatMoney'
+
+defineProps({ invoice: { type: Object, default: null }, paymentStatus: { type: String, default: null }, itemCount: { type: Number, default: 0 }, totalKopecks: { type: Number, default: null } })
 </script>
 
 <template>
@@ -10,7 +13,22 @@ import OrderCard from './OrderCard.vue'
         <path d="M14 2v5h5M8 11h8M8 15h8M8 18h5" />
       </svg>
     </template>
-    <div class="invoice-placeholder">
+    <div v-if="invoice" class="invoice-ready">
+      <div class="invoice-heading">
+        <p class="invoice-status">Счёт {{ invoice.number }}</p>
+        <span v-if="paymentStatus === 'unpaid'" class="payment-badge">Не оплачен</span>
+      </div>
+      <p class="invoice-hint">На {{ itemCount }} подобранных позиций</p>
+      <p class="invoice-amount">{{ formatMoney(totalKopecks) }}</p>
+      <a class="download-link" :href="invoice.url" :download="invoice.filename">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" />
+        </svg>
+        Скачать счёт · PDF
+      </a>
+      <p class="training-note">Учебный счёт. Не для оплаты.</p>
+    </div>
+    <div v-else class="invoice-placeholder">
       <svg class="document-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M14 2H5v20h14V7l-5-5Z" />
         <path d="M14 2v5h5M8 11h8M8 15h8" />
@@ -56,6 +74,70 @@ import OrderCard from './OrderCard.vue'
   color: var(--color-muted);
   font-size: 13px;
   line-height: 1.5;
+}
+
+.invoice-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.payment-badge {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #fff0c2;
+  color: #805100;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.invoice-amount {
+  margin: 12px 0;
+  font-size: 21px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.download-link {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+}
+
+.download-link svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+}
+
+.download-link:hover {
+  background: #234bcc;
+}
+
+.download-link:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 3px;
+}
+
+.training-note {
+  margin: 10px 0 0;
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
 }
 
 @media (max-width: 767px) {

@@ -1,16 +1,20 @@
 <script setup>
-defineProps({ items: { type: Array, required: true } })
+import { computed } from 'vue'
+import { formatMoney } from '../utils/formatMoney'
+
+const props = defineProps({ items: { type: Array, required: true }, isSelecting: { type: Boolean, default: false } })
+const matchedCount = computed(() => props.items.filter((item) => item.status === 'matched').length)
 </script>
 
 <template>
   <section class="order-items" aria-labelledby="order-items-title">
     <header class="items-header">
       <h2 id="order-items-title">Товары из вашей заявки</h2>
-      <span class="items-count">Подобрано 0 из {{ items.length }}</span>
+      <span class="items-count">Подобрано {{ matchedCount }} из {{ items.length }}</span>
     </header>
 
     <table class="items-table">
-      <caption class="visually-hidden">Исходные позиции заявки. Все товары ожидают подбора; цены и сроки пока неизвестны.</caption>
+      <caption class="visually-hidden">Позиции заявки: ваш запрос, предложение поставщика, количество, цена за единицу, сумма и срок отгрузки. Прочерк означает, что значение пока неизвестно.</caption>
       <colgroup>
         <col class="product-column" />
         <col class="quantity-column" />
@@ -22,64 +26,82 @@ defineProps({ items: { type: Array, required: true } })
         <tr>
           <th scope="col">Ваш запрос / Предложение поставщика</th>
           <th scope="col">Кол-во</th>
-          <th scope="col">Цена</th>
+          <th scope="col">Цена за ед.</th>
           <th scope="col">Сумма</th>
           <th scope="col">Отгрузка</th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(item, index) in items" :key="item.id">
+        <tr v-for="(item, index) in items" :key="item.id" :class="{ 'is-pending': isSelecting && item.status === 'pending' }">
           <th scope="row">
             <div class="product">
               <span class="item-number" aria-hidden="true">{{ index + 1 }}</span>
               <div class="product-description">
+                <span v-if="isSelecting" class="product-label">Вы запросили:</span>
                 <span class="product-name">{{ item.clientName }}</span>
-                <span class="pending-badge">
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                    <circle cx="8" cy="8" r="5.5" />
-                    <path d="M8 4.5V8l2 1.5" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                  Ожидает подбора
-                </span>
+                <template v-if="item.status === 'matched'">
+                  <span class="product-label offer-label">Предлагаем:</span>
+                  <span class="supplier-name">{{ item.supplierName }}</span>
+                  <span class="matched-badge">Подобран</span>
+                </template>
+                <template v-else>
+                  <span v-if="isSelecting" class="supplier-pending">Предложение уточняется</span>
+                  <span class="pending-badge">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <circle cx="8" cy="8" r="5.5" />
+                      <path d="M8 4.5V8l2 1.5" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    {{ isSelecting ? 'Подбираем товар' : 'Ожидает подбора' }}
+                  </span>
+                </template>
               </div>
             </div>
           </th>
           <td class="quantity">{{ item.quantity }} {{ item.unit }}</td>
-          <td><span aria-label="Цена пока неизвестна">—</span></td>
-          <td><span aria-label="Сумма пока неизвестна">—</span></td>
-          <td><span aria-label="Срок отгрузки пока неизвестен">—</span></td>
+          <td class="money" :aria-label="item.unitPriceKopecks === null ? 'Цена пока неизвестна' : undefined">{{ formatMoney(item.unitPriceKopecks) }}</td>
+          <td class="money line-total" :aria-label="item.lineTotalKopecks === null ? 'Сумма пока неизвестна' : undefined">{{ formatMoney(item.lineTotalKopecks) }}</td>
+          <td :aria-label="item.shippingEta === null ? 'Срок отгрузки пока неизвестен' : undefined">{{ item.shippingEta ?? '—' }}</td>
         </tr>
       </tbody>
     </table>
 
     <ol class="items-cards">
-      <li v-for="(item, index) in items" :key="item.id" class="item-card">
+      <li v-for="(item, index) in items" :key="item.id" class="item-card" :class="{ 'is-pending': isSelecting && item.status === 'pending' }">
         <div class="card-heading">
           <span class="item-number" aria-hidden="true">{{ index + 1 }}</span>
           <div class="product-description">
+            <span v-if="isSelecting" class="product-label">Вы запросили:</span>
             <h3 class="product-name">{{ item.clientName }}</h3>
-            <span class="pending-badge">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                <circle cx="8" cy="8" r="5.5" />
-                <path d="M8 4.5V8l2 1.5" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              Ожидает подбора
-            </span>
+            <template v-if="item.status === 'matched'">
+              <span class="product-label offer-label">Предлагаем:</span>
+              <span class="supplier-name">{{ item.supplierName }}</span>
+              <span class="matched-badge">Подобран</span>
+            </template>
+            <template v-else>
+              <span v-if="isSelecting" class="supplier-pending">Предложение уточняется</span>
+              <span class="pending-badge">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <circle cx="8" cy="8" r="5.5" />
+                  <path d="M8 4.5V8l2 1.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                {{ isSelecting ? 'Подбираем товар' : 'Ожидает подбора' }}
+              </span>
+            </template>
           </div>
           <span class="quantity">{{ item.quantity }} {{ item.unit }}</span>
         </div>
         <dl class="card-values">
           <div>
             <dt>Цена за 1 {{ item.unit }}</dt>
-            <dd aria-label="Пока неизвестна">—</dd>
+            <dd :aria-label="item.unitPriceKopecks === null ? 'Пока неизвестна' : undefined">{{ formatMoney(item.unitPriceKopecks) }}</dd>
           </div>
           <div>
             <dt>Сумма</dt>
-            <dd aria-label="Пока неизвестна">—</dd>
+            <dd class="line-total" :aria-label="item.lineTotalKopecks === null ? 'Пока неизвестна' : undefined">{{ formatMoney(item.lineTotalKopecks) }}</dd>
           </div>
-          <div>
+          <div class="card-shipping">
             <dt>Отгрузка</dt>
-            <dd aria-label="Срок пока неизвестен">—</dd>
+            <dd :aria-label="item.shippingEta === null ? 'Срок пока неизвестен' : undefined">{{ item.shippingEta ?? '—' }}</dd>
           </div>
         </dl>
       </li>
@@ -130,20 +152,23 @@ defineProps({ items: { type: Array, required: true } })
 }
 
 .product-column {
-  width: 52%;
+  width: 44%;
 }
 
 .quantity-column {
-  width: 12%;
-}
-
-.price-column,
-.total-column {
   width: 10%;
 }
 
+.price-column {
+  width: 13%;
+}
+
+.total-column {
+  width: 14%;
+}
+
 .shipping-column {
-  width: 16%;
+  width: 19%;
 }
 
 .items-table thead {
@@ -181,7 +206,7 @@ defineProps({ items: { type: Array, required: true } })
 
 .items-table th:last-child,
 .items-table td:last-child {
-  padding-inline: 18px;
+  padding-inline: 8px;
 }
 
 .items-table tbody th {
@@ -259,6 +284,59 @@ defineProps({ items: { type: Array, required: true } })
   white-space: nowrap;
 }
 
+.product-label {
+  display: block;
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.offer-label {
+  margin-top: 7px;
+}
+
+.supplier-name,
+.supplier-pending {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.supplier-name {
+  font-weight: 600;
+}
+
+.supplier-pending {
+  margin-top: 7px;
+  color: #805100;
+}
+
+.matched-badge {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #e6f5ed;
+  color: #18764d;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.is-pending {
+  background: #fff8e8;
+}
+
+.money {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.line-total {
+  font-weight: 600;
+}
+
 @media (max-width: 767px) {
   .order-items {
     overflow: visible;
@@ -332,7 +410,7 @@ defineProps({ items: { type: Array, required: true } })
 
   .card-values {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     margin: 12px 0 0;
     padding-top: 10px;
@@ -348,6 +426,22 @@ defineProps({ items: { type: Array, required: true } })
   .card-values dd {
     margin: 4px 0 0;
     font-size: 13px;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .card-shipping {
+    grid-column: 1 / -1;
+  }
+
+  .supplier-name,
+  .supplier-pending {
+    font-size: 12px;
+  }
+
+  .item-card.is-pending {
+    border-color: #ecd39b;
+    background: #fff8e8;
   }
 }
 </style>
