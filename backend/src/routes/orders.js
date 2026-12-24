@@ -14,7 +14,7 @@ export const ordersRouter = Router()
 ordersRouter.get('/:number', async (request, response) => {
   response.set('Cache-Control', 'no-store')
   const order = getOrder(request.params.number, request.query.scenario)
-  await new Promise((resolve) => setTimeout(resolve, 750))
+  await new Promise((resolve) => setTimeout(resolve, 500))
   response.json(order)
 })
 
