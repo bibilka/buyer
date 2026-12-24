@@ -18,7 +18,7 @@ defineProps({ invoice: { type: Object, default: null }, paymentStatus: { type: S
         <p class="invoice-status">Счёт {{ invoice.number }}</p>
         <span v-if="paymentStatus === 'unpaid'" class="payment-badge">Не оплачен</span>
       </div>
-      <p class="invoice-hint">На {{ itemCount }} подобранных позиций</p>
+      <p class="invoice-hint">{{ invoice.replacesNumber ? 'На все ' + itemCount + ' позиций' : 'На ' + itemCount + ' подобранных позиций' }}</p>
       <p class="invoice-amount">{{ formatMoney(totalKopecks) }}</p>
       <a class="download-link" :href="invoice.url" :download="invoice.filename">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -26,6 +26,7 @@ defineProps({ invoice: { type: Object, default: null }, paymentStatus: { type: S
         </svg>
         Скачать счёт · PDF
       </a>
+      <p v-if="invoice.replacesNumber" class="replacement-note">Заменяет предыдущий неоплаченный счёт {{ invoice.replacesNumber }}.</p>
       <p class="training-note">Учебный счёт. Не для оплаты.</p>
     </div>
     <div v-else class="invoice-placeholder">
@@ -130,6 +131,13 @@ defineProps({ invoice: { type: Object, default: null }, paymentStatus: { type: S
 .download-link:focus-visible {
   outline: 3px solid var(--color-text);
   outline-offset: 3px;
+}
+
+.replacement-note {
+  margin: 12px 0 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .training-note {

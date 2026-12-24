@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { formatMoney } from '../utils/formatMoney'
 
-const props = defineProps({ items: { type: Array, required: true }, isSelecting: { type: Boolean, default: false } })
+const props = defineProps({ items: { type: Array, required: true }, showOffers: { type: Boolean, default: false } })
 const matchedCount = computed(() => props.items.filter((item) => item.status === 'matched').length)
 </script>
 
@@ -32,26 +32,27 @@ const matchedCount = computed(() => props.items.filter((item) => item.status ===
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(item, index) in items" :key="item.id" :class="{ 'is-pending': isSelecting && item.status === 'pending' }">
+        <tr v-for="(item, index) in items" :key="item.id" :class="{ 'is-pending': showOffers && item.status === 'pending' }">
           <th scope="row">
             <div class="product">
               <span class="item-number" aria-hidden="true">{{ index + 1 }}</span>
               <div class="product-description">
-                <span v-if="isSelecting" class="product-label">Вы запросили:</span>
+                <span v-if="showOffers" class="product-label">Вы запросили:</span>
                 <span class="product-name">{{ item.clientName }}</span>
                 <template v-if="item.status === 'matched'">
                   <span class="product-label offer-label">Предлагаем:</span>
                   <span class="supplier-name">{{ item.supplierName }}</span>
                   <span class="matched-badge">Подобран</span>
+                  <span v-if="item.isDemo" class="demo-badge">Демо-данные</span>
                 </template>
                 <template v-else>
-                  <span v-if="isSelecting" class="supplier-pending">Предложение уточняется</span>
+                  <span v-if="showOffers" class="supplier-pending">Предложение уточняется</span>
                   <span class="pending-badge">
                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                       <circle cx="8" cy="8" r="5.5" />
                       <path d="M8 4.5V8l2 1.5" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
-                    {{ isSelecting ? 'Подбираем товар' : 'Ожидает подбора' }}
+                    {{ showOffers ? 'Подбираем товар' : 'Ожидает подбора' }}
                   </span>
                 </template>
               </div>
@@ -66,25 +67,26 @@ const matchedCount = computed(() => props.items.filter((item) => item.status ===
     </table>
 
     <ol class="items-cards">
-      <li v-for="(item, index) in items" :key="item.id" class="item-card" :class="{ 'is-pending': isSelecting && item.status === 'pending' }">
+      <li v-for="(item, index) in items" :key="item.id" class="item-card" :class="{ 'is-pending': showOffers && item.status === 'pending' }">
         <div class="card-heading">
           <span class="item-number" aria-hidden="true">{{ index + 1 }}</span>
           <div class="product-description">
-            <span v-if="isSelecting" class="product-label">Вы запросили:</span>
+            <span v-if="showOffers" class="product-label">Вы запросили:</span>
             <h3 class="product-name">{{ item.clientName }}</h3>
             <template v-if="item.status === 'matched'">
               <span class="product-label offer-label">Предлагаем:</span>
               <span class="supplier-name">{{ item.supplierName }}</span>
               <span class="matched-badge">Подобран</span>
+              <span v-if="item.isDemo" class="demo-badge">Демо-данные</span>
             </template>
             <template v-else>
-              <span v-if="isSelecting" class="supplier-pending">Предложение уточняется</span>
+              <span v-if="showOffers" class="supplier-pending">Предложение уточняется</span>
               <span class="pending-badge">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                   <circle cx="8" cy="8" r="5.5" />
                   <path d="M8 4.5V8l2 1.5" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
-                {{ isSelecting ? 'Подбираем товар' : 'Ожидает подбора' }}
+                {{ showOffers ? 'Подбираем товар' : 'Ожидает подбора' }}
               </span>
             </template>
           </div>
@@ -320,6 +322,17 @@ const matchedCount = computed(() => props.items.filter((item) => item.status ===
   border-radius: 5px;
   background: #e6f5ed;
   color: #18764d;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.demo-badge {
+  display: inline-block;
+  margin: 5px 0 0 5px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #eaf0ff;
+  color: #284da5;
   font-size: 11px;
   line-height: 1.3;
 }

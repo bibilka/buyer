@@ -6,7 +6,7 @@ defineProps({ totalKopecks: { type: Number, default: null }, itemCount: { type: 
 </script>
 
 <template>
-  <OrderCard :title="totalKopecks === null ? 'Стоимость заявки' : 'Стоимость ' + itemCount + ' позиций'" title-id="order-summary-title">
+  <OrderCard :title="totalKopecks === null ? 'Стоимость заявки' : (isPartial ? 'Стоимость ' : 'Итого за ') + itemCount + ' позиций'" title-id="order-summary-title">
     <template #icon>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
         <rect x="5" y="2.5" width="14" height="19" rx="2" />
