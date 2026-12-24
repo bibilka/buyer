@@ -1,0 +1,40 @@
+:root {
+  font-family: Arial, Helvetica, sans-serif;
+  color: #18283b;
+  background: #f5f7fa;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --color-text: #18283b;
+  --color-muted: #52617a;
+  --color-primary: #315deb;
+  --color-surface: #fff;
+  --color-border: #e4e9f0;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+}
+
+.container {
+  width: min(100%, 1240px);
+  margin-inline: auto;
+  padding-inline: 24px;
+}
+
+@media (max-width: 767px) {
+  .container {
+    padding-inline: 16px;
+  }
+}
