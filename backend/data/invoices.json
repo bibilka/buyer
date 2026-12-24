@@ -1,0 +1,43 @@
+[
+  {
+    "state": "pending",
+    "number": "DEMO-853933",
+    "filename": "invoice-demo.pdf",
+    "itemIds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "totalKopecks": 13178600,
+    "paymentStatus": "unpaid",
+    "replacesNumber": null,
+    "isTraining": true
+  },
+  {
+    "state": "complete",
+    "number": "DEMO-853933-02",
+    "filename": "invoice-demo-full.pdf",
+    "itemIds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "totalKopecks": 13678600,
+    "paymentStatus": "unpaid",
+    "replacesNumber": "DEMO-853933",
+    "isTraining": true
+  }
+]
