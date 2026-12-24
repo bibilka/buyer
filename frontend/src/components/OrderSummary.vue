@@ -1,25 +1,30 @@
 <script setup>
 import OrderCard from './OrderCard.vue'
 import { formatMoney } from '../utils/formatMoney'
+import { formatPositions } from '../utils/formatPositions'
 
-defineProps({ totalKopecks: { type: Number, default: null }, itemCount: { type: Number, default: 0 }, isPartial: { type: Boolean, default: false } })
+defineProps({ summary: { type: Object, required: true } })
 </script>
 
 <template>
-  <OrderCard :title="totalKopecks === null ? 'Стоимость заявки' : (isPartial ? 'Стоимость ' : 'Итого за ') + itemCount + ' позиций'" title-id="order-summary-title">
+  <OrderCard :title="summary.totalKopecks === null ? 'Стоимость заявки' : (summary.isPartial ? 'Стоимость ' + formatPositions(summary.matchedCount, 'genitive') : 'Итого за ' + formatPositions(summary.matchedCount, 'accusative'))" title-id="order-summary-title">
     <template #icon>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
         <rect x="5" y="2.5" width="14" height="19" rx="2" />
         <path d="M8 6h8M8 10h1M12 10h1M16 10h.1M8 14h1M12 14h1M16 14h.1M8 18h1M12 18h1M16 18h.1" stroke-linecap="round" />
       </svg>
     </template>
-    <div v-if="totalKopecks === null" class="summary-placeholder">
+    <div v-if="summary.totalKopecks === null" class="summary-placeholder">
       <p class="summary-value">Пока не определена</p>
       <p class="summary-description">Сообщим стоимость после подбора товаров.</p>
     </div>
     <div v-else class="summary-ready">
-      <p class="summary-total">{{ formatMoney(totalKopecks) }}</p>
-      <p v-if="isPartial" class="summary-warning">Предварительная стоимость заявки. Одна позиция ещё не оценена и в сумму не включена.</p>
+      <p class="summary-total">{{ formatMoney(summary.totalKopecks) }}</p>
+      <p v-if="summary.isPartial" class="summary-warning">
+        Предварительная стоимость заявки.
+        <template v-if="summary.pendingCount === 1">Одна позиция ещё не оценена и в сумму не включена.</template>
+        <template v-else>Неоценённых позиций: {{ summary.pendingCount }}. Их стоимость в сумму не включена.</template>
+      </p>
     </div>
   </OrderCard>
 </template>

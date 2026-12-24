@@ -1,17 +1,45 @@
 <script setup>
-defineProps({ scenario: { type: Object, required: true } })
+import { computed } from 'vue'
+import { formatPositions } from '../utils/formatPositions'
+
+const props = defineProps({ order: { type: Object, required: true } })
+const notice = computed(() => {
+  const { state, summary, items, invoice } = props.order
+
+  if (summary.totalCount === 0) {
+    return { title: 'В заявке пока нет товаров.', text: 'После добавления позиций здесь появятся предложения и стоимость.' }
+  }
+
+  if (state === 'new') {
+    return { title: 'Заявка получена. Начнём подбор товаров и уточним стоимость.', text: 'Сейчас от вас ничего не требуется.' }
+  }
+
+  if (state === 'pending') {
+    const pendingNames = items.filter((item) => item.status === 'pending').map((item) => '«' + item.clientName + '»').join(', ')
+    const title = 'Подобрали ' + summary.matchedCount + ' из ' + formatPositions(summary.totalCount, 'genitive')
+
+    if (!summary.pendingCount) {
+      return { title, text: 'Все товары подобраны. Уточняем итоговое предложение.' }
+    }
+
+    return { title, text: 'Уточняем предложение поставщика: ' + pendingNames + '. Можно ознакомиться с подобранными товарами' + (invoice ? ' и счётом' : '') + '. По оставшимся позициям продолжаем подбор.' }
+  }
+
+  return { title: summary.totalCount === 1 ? 'Позиция подобрана.' : 'Все позиции подобраны.', text: 'Проверьте товары, стоимость и сроки. ' + (invoice ? 'Счёт готов к скачиванию.' : 'Актуальный счёт ещё не сформирован.') }
+})
 </script>
 
+
 <template>
-  <section class="order-notice" :class="'notice-' + scenario.id" role="status" aria-atomic="true">
+  <section class="order-notice" :class="'notice-' + order.state" role="status" aria-atomic="true">
     <svg class="notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
       <circle cx="12" cy="12" r="9" />
-      <path v-if="scenario.id === 'complete'" d="m7.5 12 3 3 6-6" stroke-linecap="round" stroke-linejoin="round" />
+      <path v-if="order.state === 'complete'" d="m7.5 12 3 3 6-6" stroke-linecap="round" stroke-linejoin="round" />
       <path v-else d="M12 11v6M12 7v.5" stroke-linecap="round" />
     </svg>
     <div class="notice-content">
-      <h2 class="notice-title">{{ scenario.noticeTitle }}</h2>
-      <p class="notice-text">{{ scenario.noticeText }}</p>
+      <h2 class="notice-title">{{ notice.title }}</h2>
+      <p class="notice-text">{{ notice.text }}</p>
     </div>
   </section>
 </template>

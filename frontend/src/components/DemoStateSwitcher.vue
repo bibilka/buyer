@@ -1,5 +1,5 @@
 <script setup>
-import { demoStates } from '../data/demoStates'
+import { demoStates } from '../config/demoStates'
 
 const model = defineModel({ type: String, required: true })
 </script>

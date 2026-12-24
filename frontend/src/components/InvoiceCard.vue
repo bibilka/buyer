@@ -1,8 +1,9 @@
 <script setup>
 import OrderCard from './OrderCard.vue'
 import { formatMoney } from '../utils/formatMoney'
+import { formatPositions } from '../utils/formatPositions'
 
-defineProps({ invoice: { type: Object, default: null }, paymentStatus: { type: String, default: null }, itemCount: { type: Number, default: 0 }, totalKopecks: { type: Number, default: null } })
+defineProps({ invoice: { type: Object, default: null }, unavailableReason: { type: String, default: null } })
 </script>
 
 <template>
@@ -16,18 +17,18 @@ defineProps({ invoice: { type: Object, default: null }, paymentStatus: { type: S
     <div v-if="invoice" class="invoice-ready">
       <div class="invoice-heading">
         <p class="invoice-status">Счёт {{ invoice.number }}</p>
-        <span v-if="paymentStatus === 'unpaid'" class="payment-badge">Не оплачен</span>
+        <span v-if="invoice.paymentStatus === 'unpaid'" class="payment-badge">Не оплачен</span>
       </div>
-      <p class="invoice-hint">{{ invoice.replacesNumber ? 'На все ' + itemCount + ' позиций' : 'На ' + itemCount + ' подобранных позиций' }}</p>
-      <p class="invoice-amount">{{ formatMoney(totalKopecks) }}</p>
-      <a class="download-link" :href="invoice.url" :download="invoice.filename">
+      <p class="invoice-hint">На {{ formatPositions(invoice.itemCount, 'accusative') }}</p>
+      <p class="invoice-amount">{{ formatMoney(invoice.totalKopecks) }}</p>
+      <a class="download-link" :href="invoice.downloadUrl" :download="invoice.filename">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" />
         </svg>
         Скачать счёт · PDF
       </a>
       <p v-if="invoice.replacesNumber" class="replacement-note">Заменяет предыдущий неоплаченный счёт {{ invoice.replacesNumber }}.</p>
-      <p class="training-note">Учебный счёт. Не для оплаты.</p>
+      <p v-if="invoice.isTraining" class="training-note">Учебный счёт. Не для оплаты.</p>
     </div>
     <div v-else class="invoice-placeholder">
       <svg class="document-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -35,8 +36,8 @@ defineProps({ invoice: { type: Object, default: null }, paymentStatus: { type: S
         <path d="M14 2v5h5M8 11h8M8 15h8" />
       </svg>
       <div class="invoice-description">
-        <p class="invoice-status">Счёт ещё не сформирован</p>
-        <p class="invoice-hint">Он появится после подготовки предложения.</p>
+        <p class="invoice-status">{{ unavailableReason ? 'Счёт для текущих товаров не сформирован' : 'Счёт ещё не сформирован' }}</p>
+        <p class="invoice-hint">{{ unavailableReason ? 'Актуальный счёт появится после подготовки документа.' : 'Он появится после подготовки предложения.' }}</p>
       </div>
     </div>
   </OrderCard>

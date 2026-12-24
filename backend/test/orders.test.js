@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { getOrder } from '../src/services/orders.js'
+import { readFileSync } from 'node:fs'
+import { createOrderService } from '../src/services/orders.js'
+
+const referenceOrder = JSON.parse(readFileSync(new URL('./fixtures/order.json', import.meta.url), 'utf8'))
+const details = JSON.parse(readFileSync(new URL('../data/completeOrderDetails.json', import.meta.url), 'utf8'))
+const documents = JSON.parse(readFileSync(new URL('../data/invoices.json', import.meta.url), 'utf8'))
+const { getOrder } = createOrderService(referenceOrder, details, documents)
 
 const quantities = [8, 32, 12, 10, 6, 14, 8, 10, 2, 4]
 const unknownFields = ['supplierName', 'supplierSku', 'unitPriceKopecks', 'lineTotalKopecks', 'shippingEta']

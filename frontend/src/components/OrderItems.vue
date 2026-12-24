@@ -1,19 +1,19 @@
 <script setup>
-import { computed } from 'vue'
 import { formatMoney } from '../utils/formatMoney'
 
-const props = defineProps({ items: { type: Array, required: true }, showOffers: { type: Boolean, default: false } })
-const matchedCount = computed(() => props.items.filter((item) => item.status === 'matched').length)
+defineProps({ items: { type: Array, required: true }, summary: { type: Object, required: true }, showOffers: { type: Boolean, default: false } })
 </script>
 
 <template>
   <section class="order-items" aria-labelledby="order-items-title">
     <header class="items-header">
       <h2 id="order-items-title">Товары из вашей заявки</h2>
-      <span class="items-count">Подобрано {{ matchedCount }} из {{ items.length }}</span>
+      <span class="items-count">Подобрано {{ summary.matchedCount }} из {{ summary.totalCount }}</span>
     </header>
 
-    <table class="items-table">
+    <p v-if="items.length === 0" class="items-empty">В заявке пока нет товаров.</p>
+
+    <table v-else class="items-table">
       <caption class="visually-hidden">Позиции заявки: ваш запрос, предложение поставщика, количество, цена за единицу, сумма и срок отгрузки. Прочерк означает, что значение пока неизвестно.</caption>
       <colgroup>
         <col class="product-column" />
@@ -66,7 +66,7 @@ const matchedCount = computed(() => props.items.filter((item) => item.status ===
       </tbody>
     </table>
 
-    <ol class="items-cards">
+    <ol v-if="items.length > 0" class="items-cards">
       <li v-for="(item, index) in items" :key="item.id" class="item-card" :class="{ 'is-pending': showOffers && item.status === 'pending' }">
         <div class="card-heading">
           <span class="item-number" aria-hidden="true">{{ index + 1 }}</span>
@@ -144,6 +144,14 @@ const matchedCount = computed(() => props.items.filter((item) => item.status ===
   font-size: 12px;
   line-height: 1.3;
   white-space: nowrap;
+}
+
+.items-empty {
+  margin: 0;
+  padding: 18px;
+  color: var(--color-muted);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .items-table {

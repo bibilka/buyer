@@ -2,122 +2,108 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { ApiError } from '../errors/ApiError.js'
 
-const order = JSON.parse(readFileSync(new URL('../../data/order.json', import.meta.url), 'utf8'))
-const completeDetails = JSON.parse(readFileSync(new URL('../../data/completeOrderDetails.json', import.meta.url), 'utf8'))
-const invoices = JSON.parse(readFileSync(new URL('../../data/invoices.json', import.meta.url), 'utf8'))
 const states = ['new', 'pending', 'complete']
-const unknownFields = ['supplierName', 'supplierSku', 'unitPriceKopecks', 'lineTotalKopecks', 'shippingEta']
+const payerFields = ['name', 'inn', 'kpp', 'address', 'email']
+const itemFields = ['id', 'clientName', 'supplierName', 'supplierSku', 'quantity', 'unit', 'unitPriceKopecks', 'lineTotalKopecks', 'shippingEta', 'status', 'isDemo']
 
 function requireData(condition, message) {
   if (!condition) {
-    throw new Error('Invalid order fixtures: ' + message)
+    throw new ApiError(500, 'INVALID_ORDER_DATA', 'Некорректные данные заявки: ' + message)
   }
 }
 
-function validateItems(items) {
-  requireData(new Set(items.map((item) => item.id)).size === items.length, 'duplicate item IDs')
+function normalizeItem(source) {
+  requireData(source !== null && typeof source === 'object', 'ожидалась товарная позиция.')
+  requireData(Number.isSafeInteger(source.id) && source.id > 0, 'некорректный ID позиции.')
+  requireData(Number.isSafeInteger(source.quantity) && source.quantity > 0, 'некорректное количество позиции ' + source.id + '.')
+  requireData(typeof source.clientName === 'string' && source.clientName.length > 0 && typeof source.unit === 'string' && source.unit.length > 0, 'не заполнены название или единица позиции ' + source.id + '.')
+  requireData(['matched', 'pending'].includes(source.status), 'неизвестный статус позиции ' + source.id + '.')
 
-  for (const item of items) {
-    requireData(Number.isSafeInteger(item.id) && item.id > 0, 'invalid item ID')
-    requireData(Number.isSafeInteger(item.quantity) && item.quantity > 0, 'invalid quantity for item ' + item.id)
-    requireData(typeof item.clientName === 'string' && item.clientName.length > 0, 'missing client name for item ' + item.id)
-    requireData(typeof item.unit === 'string' && item.unit.length > 0, 'missing unit for item ' + item.id)
+  const item = { id: source.id, clientName: source.clientName, supplierName: source.supplierName ?? null, supplierSku: source.supplierSku ?? null, quantity: source.quantity, unit: source.unit, unitPriceKopecks: source.unitPriceKopecks ?? null, lineTotalKopecks: null, shippingEta: source.shippingEta ?? null, status: source.status, isDemo: source.isDemo === true }
 
-    if (item.status === 'pending') {
-      requireData(unknownFields.every((field) => item[field] === null), 'pending item has offer values: ' + item.id)
-      continue
-    }
-
-    requireData(item.status === 'matched', 'unknown item status: ' + item.id)
-    requireData(['supplierName', 'supplierSku', 'shippingEta'].every((field) => typeof item[field] === 'string' && item[field].length > 0), 'incomplete offer for item ' + item.id)
-    requireData(Number.isSafeInteger(item.unitPriceKopecks) && item.unitPriceKopecks >= 0, 'invalid price for item ' + item.id)
-    requireData(Number.isSafeInteger(item.lineTotalKopecks) && item.lineTotalKopecks >= 0, 'invalid line total for item ' + item.id)
-    requireData(item.lineTotalKopecks === item.quantity * item.unitPriceKopecks, 'line total mismatch for item ' + item.id)
+  if (item.status === 'pending') {
+    return { ...item, supplierName: null, supplierSku: null, unitPriceKopecks: null, shippingEta: null }
   }
+
+  requireData(typeof item.supplierName === 'string' && item.supplierName.length > 0, 'не заполнено предложение позиции ' + item.id + '.')
+  requireData(Number.isSafeInteger(item.unitPriceKopecks) && item.unitPriceKopecks >= 0, 'некорректная цена позиции ' + item.id + '.')
+  requireData(['supplierSku', 'shippingEta'].every((field) => item[field] === null || typeof item[field] === 'string'), 'некорректные артикул или срок позиции ' + item.id + '.')
+  item.lineTotalKopecks = item.quantity * item.unitPriceKopecks
+  requireData(Number.isSafeInteger(item.lineTotalKopecks), 'слишком большая сумма позиции ' + item.id + '.')
+  return item
 }
 
-function buildItems(state) {
-  return order.items.map((sourceItem) => {
-    const item = { ...sourceItem, isDemo: false }
+function invoiceMatches(document, order, items, totalKopecks) {
+  const snapshot = document.snapshot
+  if (!snapshot || snapshot.number !== order.number || snapshot.currency !== order.currency || document.totalKopecks !== totalKopecks) return false
+  if (!snapshot.payer || !payerFields.every((field) => snapshot.payer[field] === order.payer[field])) return false
+  if (!Array.isArray(snapshot.items) || snapshot.items.length !== items.length) return false
 
-    if (state === 'new') {
-      return { ...item, supplierName: null, supplierSku: null, unitPriceKopecks: null, lineTotalKopecks: null, shippingEta: null, status: 'pending' }
-    }
-
-    if (state === 'complete' && item.id === completeDetails.item.id) {
-      return { ...item, ...completeDetails.item, lineTotalKopecks: item.quantity * completeDetails.item.unitPriceKopecks }
-    }
-
-    return item
+  const expectedItems = new Map(snapshot.items.map((item) => [item.id, item]))
+  return expectedItems.size === items.length && items.every((item) => {
+    const expected = expectedItems.get(item.id)
+    return expected && itemFields.every((field) => item[field] === expected[field])
   })
 }
 
-function buildSnapshot(state) {
-  const items = buildItems(state)
-  validateItems(items)
+export function createOrderService(sourceOrder, completeDetails = {}, invoiceRecords = []) {
+  const order = structuredClone(sourceOrder)
+  const details = structuredClone(completeDetails)
+  const documents = structuredClone(invoiceRecords)
 
-  const matchedItems = items.filter((item) => item.status === 'matched')
-  const totalKopecks = state === 'new' ? null : matchedItems.reduce((total, item) => total + item.lineTotalKopecks, 0)
-  const summary = { totalCount: items.length, matchedCount: matchedItems.length, pendingCount: items.length - matchedItems.length, totalKopecks, isPartial: matchedItems.length > 0 && matchedItems.length < items.length }
-  requireData(totalKopecks === null || Number.isSafeInteger(totalKopecks), 'invalid order total')
-
-  const document = invoices.find((invoice) => invoice.state === state)
-  let invoice = null
-
-  if (state !== 'new') {
-    requireData(Boolean(document), 'missing invoice metadata for ' + state)
-    requireData(JSON.stringify(document.itemIds) === JSON.stringify(matchedItems.map((item) => item.id)), 'invoice positions mismatch for ' + state)
-    requireData(document.totalKopecks === totalKopecks, 'invoice total mismatch for ' + state)
-    const sourceInvoice = state === 'pending' ? order.invoice : completeDetails.invoice
-    requireData(document.number === sourceInvoice.number && document.filename === sourceInvoice.filename, 'invoice identity mismatch for ' + state)
-
-    invoice = { number: document.number, paymentStatus: document.paymentStatus, itemCount: document.itemIds.length, totalKopecks: document.totalKopecks, filename: document.filename, downloadUrl: '/api/orders/' + encodeURIComponent(order.number) + '/invoices/' + encodeURIComponent(document.number), replacesNumber: document.replacesNumber, isTraining: document.isTraining }
-  } else {
-    requireData(!document, 'new state must not have an invoice')
+  function requireOrder(number) {
+    requireData(typeof order?.number === 'string' && order.number.length > 0, 'не указан номер заявки.')
+    if (number !== order.number) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Заявка не найдена.')
   }
 
-  return { number: order.number, state, currency: order.currency, payer: structuredClone(order.payer), items, summary, invoice }
-}
+  function getOrder(number, scenario = 'pending') {
+    requireOrder(number)
+    if (typeof scenario !== 'string' || !states.includes(scenario)) {
+      throw new ApiError(400, 'INVALID_SCENARIO', 'Неизвестный демосценарий. Допустимы new, pending и complete.')
+    }
 
-requireData(typeof order.number === 'string' && order.number.length > 0, 'missing order number')
-requireData(order.currency === 'RUB', 'unsupported currency')
-requireData(typeof order.payer.inn === 'string' && typeof order.payer.kpp === 'string', 'payer IDs must be strings')
-validateItems(order.items)
-requireData(order.totalCount === order.items.length, 'source position count mismatch')
-requireData(order.processedCount === order.items.filter((item) => item.status === 'matched').length, 'source matched count mismatch')
-requireData(order.totalKopecks === order.items.filter((item) => item.status === 'matched').reduce((total, item) => total + item.lineTotalKopecks, 0), 'source total mismatch')
-requireData(order.items.filter((item) => item.id === completeDetails.item.id && item.status === 'pending').length === 1, 'complete offer must extend one pending item')
-requireData(completeDetails.item.status === 'matched' && completeDetails.item.isDemo === true, 'complete offer must be marked as demonstration')
-requireData(invoices.length === 2 && new Set(invoices.map((invoice) => invoice.state)).size === 2 && invoices.every((invoice) => ['pending', 'complete'].includes(invoice.state)), 'invalid invoice states')
-requireData(new Set(invoices.map((invoice) => invoice.number)).size === invoices.length, 'duplicate invoice numbers')
-requireData(invoices.every((invoice) => /^[a-z0-9-]+\.pdf$/.test(invoice.filename) && invoice.paymentStatus === 'unpaid' && invoice.isTraining === true), 'invalid document metadata')
-requireData(invoices.find((invoice) => invoice.state === 'pending').replacesNumber === null && invoices.find((invoice) => invoice.state === 'complete').replacesNumber === order.invoice.number, 'invalid replacement invoice')
+    requireData(order.currency === 'RUB', 'неподдерживаемая валюта.')
+    requireData(order.payer && payerFields.every((field) => typeof order.payer[field] === 'string'), 'не заполнены реквизиты плательщика.')
+    requireData(Array.isArray(order.items), 'ожидался список товаров.')
+    requireData(new Set(order.items.map((item) => item?.id)).size === order.items.length, 'повторяются ID позиций.')
 
-const snapshots = new Map(states.map((state) => [state, buildSnapshot(state)]))
+    const offers = Array.isArray(details.items) ? details.items : details.item ? [details.item] : []
+    const items = order.items.map((sourceItem) => {
+      const item = normalizeItem(sourceItem)
 
-function requireOrder(number) {
-  if (number !== order.number) {
-    throw new ApiError(404, 'ORDER_NOT_FOUND', 'Заявка не найдена.')
-  }
-}
+      if (scenario === 'new') {
+        return { ...item, supplierName: null, supplierSku: null, unitPriceKopecks: null, lineTotalKopecks: null, shippingEta: null, status: 'pending', isDemo: false }
+      }
 
-export function getOrder(number, scenario = 'pending') {
-  requireOrder(number)
+      const offer = scenario === 'complete' && item.status === 'pending' ? offers.find((candidate) => candidate.id === item.id) : null
+      if (!offer) return item
+      return normalizeItem({ ...item, supplierName: offer.supplierName, supplierSku: offer.supplierSku, unitPriceKopecks: offer.unitPriceKopecks, shippingEta: offer.shippingEta, status: 'matched', isDemo: true })
+    })
 
-  if (typeof scenario !== 'string' || !snapshots.has(scenario)) {
-    throw new ApiError(400, 'INVALID_SCENARIO', 'Неизвестный демосценарий. Допустимы new, pending и complete.')
-  }
+    const matchedItems = items.filter((item) => item.status === 'matched')
+    const pendingCount = items.length - matchedItems.length
+    const totalKopecks = matchedItems.length === 0 ? null : matchedItems.reduce((total, item) => total + item.lineTotalKopecks, 0)
+    requireData(totalKopecks === null || Number.isSafeInteger(totalKopecks), 'слишком большая сумма заявки.')
+    const state = scenario === 'complete' && pendingCount > 0 ? 'pending' : scenario
+    const summary = { totalCount: items.length, matchedCount: matchedItems.length, pendingCount, totalKopecks, isPartial: matchedItems.length > 0 && pendingCount > 0 }
+    const document = state === 'new' ? null : documents.find((candidate) => candidate.state === state && /^[a-z0-9-]+\.pdf$/.test(candidate.filename) && invoiceMatches(candidate, order, items, totalKopecks))
+    const invoice = document ? { number: document.number, paymentStatus: document.paymentStatus, itemCount: matchedItems.length, totalKopecks: document.totalKopecks, filename: document.filename, downloadUrl: '/api/orders/' + encodeURIComponent(order.number) + '/invoices/' + encodeURIComponent(document.number), replacesNumber: document.replacesNumber, isTraining: document.isTraining } : null
 
-  return structuredClone(snapshots.get(scenario))
-}
-
-export function getInvoiceDocument(number, invoiceNumber) {
-  requireOrder(number)
-  const invoice = invoices.find((document) => document.number === invoiceNumber)
-
-  if (!invoice) {
-    throw new ApiError(404, 'INVOICE_NOT_FOUND', 'Счёт для этой заявки не найден.')
+    return { number: order.number, state, currency: order.currency, payer: structuredClone(order.payer), items, summary, invoice, invoiceUnavailableReason: !invoice && matchedItems.length > 0 ? 'NO_MATCHING_DOCUMENT' : null }
   }
 
-  return { filename: invoice.filename, filePath: fileURLToPath(new URL('../../documents/' + invoice.filename, import.meta.url)) }
+  function getInvoiceDocument(number, invoiceNumber) {
+    requireOrder(number)
+    const invoice = documents.find((document) => document.number === invoiceNumber && document.snapshot?.number === number && /^[a-z0-9-]+\.pdf$/.test(document.filename))
+    if (!invoice) throw new ApiError(404, 'INVOICE_NOT_FOUND', 'Счёт для этой заявки не найден.')
+    return { filename: invoice.filename, filePath: fileURLToPath(new URL('../../documents/' + invoice.filename, import.meta.url)) }
+  }
+
+  return { getOrder, getInvoiceDocument }
 }
+
+const sourceOrder = JSON.parse(readFileSync(new URL('../../data/order.json', import.meta.url), 'utf8'))
+const completeDetails = JSON.parse(readFileSync(new URL('../../data/completeOrderDetails.json', import.meta.url), 'utf8'))
+const invoiceRecords = JSON.parse(readFileSync(new URL('../../data/invoices.json', import.meta.url), 'utf8'))
+
+export const { getOrder, getInvoiceDocument } = createOrderService(sourceOrder, completeDetails, invoiceRecords)

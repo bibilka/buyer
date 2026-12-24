@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { demoStates } from '../data/demoStates'
+import { demoStates } from '../config/demoStates'
 
 const props = defineProps({ state: { type: String, required: true } })
 const currentIndex = computed(() => demoStates.findIndex((step) => step.id === props.state))

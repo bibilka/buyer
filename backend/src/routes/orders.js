@@ -4,10 +4,25 @@ import { getOrder, getInvoiceDocument } from '../services/orders.js'
 
 export const ordersRouter = Router()
 
-ordersRouter.get('/:number', (request, response) => {
+// ordersRouter.get('/:number', (request, response) => {
+//   response.set('Cache-Control', 'no-store')
+//   response.json(getOrder(request.params.number, request.query.scenario))
+// })
+
+// timeout test
+
+ordersRouter.get('/:number', async (request, response) => {
   response.set('Cache-Control', 'no-store')
-  response.json(getOrder(request.params.number, request.query.scenario))
+  const order = getOrder(request.params.number, request.query.scenario)
+  await new Promise((resolve) => setTimeout(resolve, 750))
+  response.json(order)
 })
+
+// error test
+
+// ordersRouter.get('/:number', (request, response) => {
+//   response.status(500).json({ error: { code: 'TEST_ERROR', message: 'Тестовая ошибка получения заявки.' } })
+// })
 
 ordersRouter.get('/:number/invoices/:invoiceNumber', (request, response, next) => {
   const document = getInvoiceDocument(request.params.number, request.params.invoiceNumber)

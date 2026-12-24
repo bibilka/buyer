@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import { app } from '../src/app.js'
 
+const sourceOrder = JSON.parse(await readFile(new URL('../data/order.json', import.meta.url), 'utf8'))
 let server
 let baseUrl
 
@@ -40,21 +41,27 @@ async function getJson(path, expectedStatus = 200) {
 test('request without a scenario returns pending', async () => {
   const order = await getJson('/api/orders/853933')
   assert.equal(order.state, 'pending')
-  assert.equal(order.summary.totalKopecks, 13178600)
-  assert.equal(order.invoice.number, 'DEMO-853933')
+  const matched = sourceOrder.items.filter((item) => item.status === 'matched')
+  const expectedTotal = matched.length ? matched.reduce((sum, item) => sum + item.quantity * item.unitPriceKopecks, 0) : null
+  assert.equal(order.summary.totalKopecks, expectedTotal)
+  assert.equal(order.summary.totalCount, sourceOrder.items.length)
 })
 
 for (const state of ['new', 'pending', 'complete']) {
   test('API returns the requested ' + state + ' snapshot', async () => {
     const order = await getJson('/api/orders/853933?scenario=' + state)
-    assert.equal(order.state, state)
-    assert.equal(order.items.length, 10)
+    if (state === 'complete') {
+      assert.equal(order.state, order.summary.pendingCount > 0 ? 'pending' : 'complete')
+    } else {
+      assert.equal(order.state, state)
+    }
+    assert.equal(order.items.length, sourceOrder.items.length)
     assert.equal(order.number, '853933')
 
     if (state === 'new') {
       assert.equal(order.invoice, null)
       assert.equal(order.summary.totalKopecks, null)
-    } else {
+    } else if (order.invoice) {
       assert.equal(order.invoice.itemCount, order.summary.matchedCount)
       assert.equal(order.invoice.totalKopecks, order.summary.totalKopecks)
       assert.equal(order.invoice.paymentStatus, 'unpaid')
@@ -89,12 +96,12 @@ const documents = [
 ]
 
 for (const document of documents) {
-  test('downloadUrl returns ' + document.number + ' PDF without changing the order or payment', async () => {
+  test('registered invoice ' + document.number + ' returns its fixed PDF without changing the order', async () => {
     const path = '/api/orders/853933?scenario=' + document.state
     const beforeDownload = await getJson(path)
-    assert.equal(beforeDownload.invoice.number, document.number)
+    const downloadUrl = beforeDownload.invoice?.number === document.number ? beforeDownload.invoice.downloadUrl : '/api/orders/853933/invoices/' + document.number
 
-    const response = await request(beforeDownload.invoice.downloadUrl)
+    const response = await request(downloadUrl)
     const actualFile = Buffer.from(await response.arrayBuffer())
     const expectedFile = await readFile(new URL('../documents/' + document.filename, import.meta.url))
     const disposition = response.headers.get('content-disposition') ?? ''

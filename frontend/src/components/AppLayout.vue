@@ -1,3 +1,7 @@
+<script setup>
+defineProps({ buyerName: { type: String, default: null } })
+</script>
+
 <template>
   <div class="app-layout">
     <header class="app-header">
@@ -14,11 +18,11 @@
           <span class="brand-description">Кабинет покупателя</span>
         </div>
 
-        <div class="buyer">
+        <div v-if="buyerName" class="buyer">
           <svg class="buyer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
             <path d="M4 21V3h12v18M16 9h4v12M2 21h20M8 7h4M8 11h4M8 15h4M9 21v-3h2v3" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          <span>ООО Учебный покупатель</span>
+          <span>{{ buyerName }}</span>
         </div>
       </div>
     </header>
